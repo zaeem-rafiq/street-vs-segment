@@ -37,6 +37,7 @@ test("opens a market to show who was asked, the questions and their quotes", asy
 test("shows the saved price when Kalshi cannot be reached", async ({ page }) => {
   await page.goto("http://localhost:3101/");
   await expect(page.getByTestId("price-status")).toHaveText(/^Some prices are saved, not live/);
+  await expect(page.getByTestId("average-gap")).toContainText(`Across ${fixtureCount} markets, the panel`);
   const sources = page.getByTestId("price-source");
   await expect(sources).toHaveCount(fixtureCount);
   for (const source of await sources.all()) {
@@ -69,6 +70,7 @@ test("shows a settled market's result instead of a live price, below the open ma
   await expect(page.getByTestId("market-percent")).toHaveText("34%");
   await expect(page.getByTestId("breakdowns")).toContainText("the Kalshi price on Nov 14, 34%");
   await expect(page.getByTestId("strike-ladder")).toContainText("The ring is how it settled");
+  await expect(page.getByTestId("strike-ladder").getByRole("listitem")).toContainText([/Yes · 75%/, /No · 50%/]);
 });
 
 test("fits a 375-pixel phone screen without sideways scrolling", async ({ page }) => {
