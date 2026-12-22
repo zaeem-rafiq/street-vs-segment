@@ -59,8 +59,9 @@ export default async function Home() {
             {average !== null && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-ink" data-testid="average-gap">
                 <span className="text-sm text-muted">
-                  Across {open.length} {settled.length > 0 ? "unsettled " : ""}
-                  {open.length === 1 ? "market" : "markets"}, the panel and the market differ by an average of
+                  Across {settled.length > 0 ? "the " : ""}
+                  {open.length} {open.length === 1 ? "market" : "markets"}
+                  {settled.length > 0 ? ` that ${open.length === 1 ? "has" : "have"} not settled` : ""}, the panel and the market differ by an average of
                 </span>
                 <strong className="text-4xl font-bold tracking-tight tabular-nums">
                   {average} {average === 1 ? "point" : "points"}

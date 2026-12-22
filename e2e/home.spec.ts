@@ -60,7 +60,7 @@ test("shows a settled market's result instead of a live price, below the open ma
   await expect(card.getByTestId("price-source")).toHaveText("Settled No on Nov 30 · price shown is from Nov 14");
   await expect(card.getByTestId("gap-phrase")).toHaveText("Fixture commuters leaned Yes more than the market on Nov 14");
   // Open gaps are 26 (30 against 56) and 25 (65 against 40). The settled gap of 56 is left out.
-  await expect(page.getByTestId("average-gap")).toContainText(`Across ${fixtureCount - 1} unsettled markets`);
+  await expect(page.getByTestId("average-gap")).toContainText(`Across the ${fixtureCount - 1} markets that have not settled, the panel`);
   await expect(page.getByTestId("average-gap")).toContainText("26 points");
 
   await card.click();
