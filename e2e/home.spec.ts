@@ -80,13 +80,13 @@ test("shows a closed market without a final result as closed, not live", async (
   await expect(card.getByTestId("settled-badge")).toHaveCount(0);
   // Kalshi already says "no", but can still change it: no result, and never the leftover 1% quote.
   await expect(card.getByTestId("market-percent")).toHaveText("34%");
-  const note = "Trading closed, result not final yet · price shown is from Nov 14";
+  const note = "Trading closed, no final Yes or No result · price shown is from Nov 14";
   await expect(card.getByTestId("price-source")).toHaveText(note);
 
   await card.click();
   await expect(page).toHaveURL(/\/m\/FIXTURE-CLOSED-T5$/);
   await expect(page.getByTestId("price-source")).toHaveText(note);
-  await expect(page.getByTestId("strike-ladder")).toContainText("last Yes price before trading closed");
+  await expect(page.getByTestId("strike-ladder")).toContainText("In rows marked closed");
 });
 
 test("fits a 375-pixel phone screen without sideways scrolling", async ({ page }) => {

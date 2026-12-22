@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { priceNote } from "./GapCard";
 
 describe("priceNote", () => {
-  it("says trading has closed while the result is not final", () => {
+  it("says trading has closed while there is no final result", () => {
     const note = priceNote({
       yesPercent: 34,
       source: "saved",
@@ -11,6 +11,6 @@ describe("priceNote", () => {
       settlement: null,
       awaitingResult: true,
     });
-    expect(note).toBe("Trading closed, result not final yet · price shown is from Nov 14");
+    expect(note).toBe("Trading closed, no final Yes or No result · price shown is from Nov 14");
   });
 });

@@ -26,18 +26,7 @@ function tickerStrike(ticker: string): number | null {
 
 // One row per Kalshi strike: the market's Yes price (ring) and the share of the panel's own
 // estimates above that strike (dot) on the same 0–100% track.
-// `closed`: trading has ended without a final result, so each price is the last one, not a live one.
-export function StrikeLadder({
-  ticker,
-  estimate,
-  rungs,
-  closed = false,
-}: {
-  ticker: string;
-  estimate: Estimate;
-  rungs: LadderRung[];
-  closed?: boolean;
-}) {
+export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; estimate: Estimate; rungs: LadderRung[] }) {
   const own = tickerStrike(ticker);
   // Rows where the market and the panel are both pinned near 0% or both near 100% say nothing,
   // so they are hidden (never this page's own strike) and counted below the ladder.
@@ -67,8 +56,9 @@ export function StrikeLadder({
         strike.{" "}
         {settled
           ? "The ring is how it settled: 100% for Yes, 0% for No"
-          : `The ring is the market’s ${closed ? "last Yes price before trading closed" : "Yes price"}`}
+          : "The ring is the market’s Yes price"}
         ; the dot is the share of panel estimates above that strike.
+        {shown.some(({ rung }) => rung.closed) && " In rows marked closed, the price is the last one before trading ended."}
       </p>
 
       {rungs.length === 0 ? (
@@ -99,8 +89,9 @@ export function StrikeLadder({
                 <span className="tabular-nums text-ink">
                   <span className="text-muted">Above </span>
                   <span className="font-semibold">{formatValue(rung.strike, estimate.unit)}</span>
+                  {rung.closed && <span className="block text-xs text-muted">closed</span>}
                 </span>
-                <span className="relative h-5" aria-label={`${rung.result ? `Settled ${rung.result}` : `Market ${market}% Yes`}, panel ${panel}% above`} role="img">
+                <span className="relative h-5" aria-label={`${rung.result ? `Settled ${rung.result}` : `${rung.closed ? "Closed, last price" : "Market"} ${market}% Yes`}, panel ${panel}% above`} role="img">
                   <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-track" />
                   <span
                     className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-panel-soft"
@@ -124,7 +115,7 @@ export function StrikeLadder({
         </ol>
       )}
       <p className="mt-3 text-xs text-muted">
-        Right column: {settled ? "result" : closed ? "last Kalshi price" : "Kalshi price"} · panel share. Highlighted row: this page&apos;s market.
+        Right column: {settled ? "result" : "Kalshi price"} · panel share. Highlighted row: this page&apos;s market.
         {hidden > 0
           ? ` ${hidden} ${hidden === 1 ? "strike" : "strikes"} where both are within 2 points of 0% or 100% ${hidden === 1 ? "is" : "are"} not shown.`
           : ""}{" "}

@@ -11,7 +11,7 @@ export type MarketPrice = {
   lastTradeTime: string | null;
   spreadPoints: number | null;
   settlement: Settlement | null;
-  // Trading has ended but Kalshi has not made a result final yet.
+  // Trading has ended without a final Yes or No result.
   awaitingResult: boolean;
 };
 
@@ -28,8 +28,9 @@ type KalshiMarket = {
   yes_ask_dollars?: string | null;
 };
 
-// Past trading, but the result is missing or can still change.
-const AWAITING_RESULT = ["closed", "determined", "disputed", "amended"];
+// Past trading. Kalshi can still change a result until the market is finalized, and a finalized
+// market can have a result that is neither Yes nor No.
+const ENDED_STATUSES = ["closed", "determined", "disputed", "amended", "finalized"];
 const CACHE_MS = 60_000;
 // A failed read is remembered briefly, so a stalled or rate-limiting Kalshi costs one 4 second
 // wait per market per 15 seconds instead of one per page view. The saved price stays labeled.
@@ -41,6 +42,10 @@ const inFlight = new Map<string, Promise<MarketPrice>>();
 
 export function kalshiBaseUrl(): string {
   return process.env.KALSHI_BASE_URL ?? "https://api.elections.kalshi.com/trade-api/v2";
+}
+
+export function hasEnded(market: { status?: string | null }): boolean {
+  return ENDED_STATUSES.includes(market.status ?? "");
 }
 
 export function dollarsToPercent(value: string | null | undefined): number | null {
@@ -106,7 +111,7 @@ async function requestMarketPrice(
     if (!market) return savedPrice;
     const result = resultOf(market);
     if (result) return { ...savedPrice, settlement: { result, time: market.settlement_ts ?? null } };
-    if (AWAITING_RESULT.includes(market.status ?? "")) return { ...savedPrice, awaitingResult: true };
+    if (hasEnded(market)) return { ...savedPrice, awaitingResult: true };
     const { yesPercent, spreadPoints } = priceFromMarket(market);
     if (yesPercent === null) return savedPrice;
     const trades = (tradesBody as { trades?: { created_time?: string }[] } | null)?.trades;

@@ -85,7 +85,9 @@ describe("fetchMarketPrice", () => {
     ["determined", "no"],
     ["disputed", "no"],
     ["amended", "yes"],
-  ])("treats a %s market as waiting for its final result", async (status, result) => {
+    ["finalized", "scalar"],
+    ["finalized", ""],
+  ])("treats a %s market with result '%s' as closed, not live or settled", async (status, result) => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ market: { status, result, last_price_dollars: "0.5600" } })));
     expect(await fetchMarketPrice("ABC", saved)).toMatchObject({
       yesPercent: saved.yesPercent,

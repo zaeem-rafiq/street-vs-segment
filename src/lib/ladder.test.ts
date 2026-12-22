@@ -31,6 +31,20 @@ describe("rungsFromMarkets", () => {
     ]);
   });
 
+  it("marks only the strikes that closed without a final result", () => {
+    const strike = { strike_type: "greater", last_price_dollars: "0.5000" };
+    const rungs = rungsFromMarkets([
+      { ...strike, floor_strike: 3.6, status: "active", result: "" },
+      { ...strike, floor_strike: 3.7, status: "determined", result: "no" },
+      { ...strike, floor_strike: 3.8, status: "finalized", result: "no" },
+    ]);
+    expect(rungs).toEqual([
+      { strike: 3.6, yesPercent: 50 },
+      { strike: 3.7, yesPercent: 50, closed: true },
+      { strike: 3.8, yesPercent: 0, result: "No" },
+    ]);
+  });
+
   it("skips a strike with no trade and a one-sided book", () => {
     const rungs = rungsFromMarkets([
       { floor_strike: 5, strike_type: "greater", last_price_dollars: "0.0000", yes_bid_dollars: "0.0000", yes_ask_dollars: "1.0000" },

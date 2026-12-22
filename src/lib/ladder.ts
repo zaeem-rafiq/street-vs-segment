@@ -1,9 +1,10 @@
 // The strike ladder: Kalshi's Yes price at every strike of one market family, next to the share
 // of the panel's own estimates that land above each strike. Read-only; nothing trades.
-import { dollarsToPercent, kalshiBaseUrl, resultOf } from "./kalshi";
+import { dollarsToPercent, hasEnded, kalshiBaseUrl, resultOf } from "./kalshi";
 
-// A settled strike carries its result, and its yesPercent is then 100 or 0.
-export type LadderRung = { strike: number; yesPercent: number; result?: "Yes" | "No" };
+// A settled strike carries its result, and its yesPercent is then 100 or 0. A `closed` strike has
+// no final Yes or No result, so its yesPercent is the last price before trading ended.
+export type LadderRung = { strike: number; yesPercent: number; result?: "Yes" | "No"; closed?: true };
 
 type KalshiStrikeMarket = {
   floor_strike?: number | null;
@@ -42,7 +43,8 @@ export function rungsFromMarkets(markets: KalshiStrikeMarket[]): LadderRung[] {
     let yesPercent: number | null = null;
     if (last !== null && last > 0) yesPercent = last;
     else if (bid !== null && ask !== null && bid > 0 && ask < 100 && ask >= bid) yesPercent = (bid + ask) / 2;
-    if (yesPercent !== null) rungs.push({ strike: market.floor_strike, yesPercent });
+    if (yesPercent === null) continue;
+    rungs.push({ strike: market.floor_strike, yesPercent, ...(hasEnded(market) && { closed: true as const }) });
   }
   return rungs.sort((a, b) => a.strike - b.strike);
 }

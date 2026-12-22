@@ -21,7 +21,7 @@ export function priceNote(price: MarketPrice): string {
     return [
       price.settlement
         ? `Settled ${price.settlement.result}${settledOn ? ` on ${settledOn}` : ""}`
-        : "Trading closed, result not final yet",
+        : "Trading closed, no final Yes or No result",
       `price shown is from ${priceDay ?? "the day the panel ran"}`,
     ].join(" · ");
   }

@@ -47,7 +47,7 @@ export default async function MarketPage({ params }: PageProps<"/m/[ticker]">) {
 
       {run.estimate && (
         <div className="mt-10">
-          <StrikeLadder ticker={run.ticker} estimate={run.estimate} rungs={rungs} closed={price.awaitingResult} />
+          <StrikeLadder ticker={run.ticker} estimate={run.estimate} rungs={rungs} />
         </div>
       )}
 
