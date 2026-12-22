@@ -14,4 +14,11 @@ describe("PriceStatus", () => {
     expect(status).toHaveTextContent(/^Some prices are saved, not live/);
     expect(status).not.toHaveTextContent("read just now");
   });
+
+  it("speaks only of the open markets once some have closed", () => {
+    const { rerender } = render(<PriceStatus live ended="some" />);
+    expect(screen.getByTestId("price-status")).toHaveTextContent(/^Open markets read just now/);
+    rerender(<PriceStatus live ended="all" />);
+    expect(screen.getByTestId("price-status")).toHaveTextContent(/^All markets have closed/);
+  });
 });

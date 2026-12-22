@@ -29,7 +29,7 @@ export function KnownAnswerLine({ check }: { check: Check }) {
   const miss = missPoints(check);
   return (
     <p className="text-sm text-muted" data-testid="known-answer">
-      <span className="font-semibold text-ink">Known-answer check:</span> On a question whose answer is known
+      <span className="font-semibold text-ink">Known-answer check:</span> On a separate question whose answer is known
       to be {check.correctAnswer}, {Math.round(check.panelYesShare)}% of this panel said Yes,{" "}
       <span className="font-semibold text-ink">
         {miss} {miss === 1 ? "point" : "points"} from the truth

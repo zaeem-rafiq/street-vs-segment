@@ -20,6 +20,31 @@ describe("rungsFromMarkets", () => {
     expect(rungs[0].yesPercent).toBeCloseTo(70);
   });
 
+  it("puts a settled strike at its result, not its last trade", () => {
+    const rungs = rungsFromMarkets([
+      { floor_strike: 3.6, strike_type: "greater", last_price_dollars: "0.9900", status: "finalized", result: "yes" },
+      { floor_strike: 3.7, strike_type: "greater", last_price_dollars: "0.0100", status: "finalized", result: "no" },
+    ]);
+    expect(rungs).toEqual([
+      { strike: 3.6, yesPercent: 100, result: "Yes" },
+      { strike: 3.7, yesPercent: 0, result: "No" },
+    ]);
+  });
+
+  it("marks only the strikes that closed without a final result", () => {
+    const strike = { strike_type: "greater", last_price_dollars: "0.5000" };
+    const rungs = rungsFromMarkets([
+      { ...strike, floor_strike: 3.6, status: "active", result: "" },
+      { ...strike, floor_strike: 3.7, status: "determined", result: "no" },
+      { ...strike, floor_strike: 3.8, status: "finalized", result: "no" },
+    ]);
+    expect(rungs).toEqual([
+      { strike: 3.6, yesPercent: 50 },
+      { strike: 3.7, yesPercent: 50, closed: true },
+      { strike: 3.8, yesPercent: 0, result: "No" },
+    ]);
+  });
+
   it("skips a strike with no trade and a one-sided book", () => {
     const rungs = rungsFromMarkets([
       { floor_strike: 5, strike_type: "greater", last_price_dollars: "0.0000", yes_bid_dollars: "0.0000", yes_ask_dollars: "1.0000" },
@@ -65,6 +90,20 @@ describe("fetchStrikeLadder", () => {
     const rungs = await fetchStrikeLadder("KXAAAGASM-26NOV30-3.70");
     expect(String(fetchStub.mock.calls[0][0])).toContain("event_ticker=KXAAAGASM-26NOV30");
     expect(rungs).toEqual([{ strike: 3.7, yesPercent: 34 }]);
+  });
+
+  it("reads settled strikes from Kalshi's archive once they leave the live list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        new Response(
+          JSON.stringify({
+            markets: url.includes("/historical/") ? [{ floor_strike: 3.7, strike_type: "greater", status: "finalized", result: "no" }] : [],
+          }),
+        ),
+      ),
+    );
+    expect(await fetchStrikeLadder("ABC-1")).toEqual([{ strike: 3.7, yesPercent: 0, result: "No" }]);
   });
 
   it("returns no rungs when Kalshi fails, so the chart is simply left out", async () => {

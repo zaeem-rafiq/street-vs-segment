@@ -3,7 +3,7 @@
 // opposite sides of the track so they never collide, and each is shifted by its own
 // position (translateX(-x%)) so it stays inside the track at 0% and 100%.
 
-type Props = { market: number; panel: number; size?: "md" | "lg" };
+type Props = { market: number; panel: number; size?: "md" | "lg"; marketLabel?: string };
 
 function Label({ at, children, className }: { at: number; children: React.ReactNode; className: string }) {
   return (
@@ -16,7 +16,7 @@ function Label({ at, children, className }: { at: number; children: React.ReactN
   );
 }
 
-export function Dumbbell({ market, panel, size = "md" }: Props) {
+export function Dumbbell({ market, panel, size = "md", marketLabel = "Kalshi" }: Props) {
   const lo = Math.min(market, panel);
   const hi = Math.max(market, panel);
   const dot = size === "lg" ? "size-5" : "size-[18px]";
@@ -34,7 +34,7 @@ export function Dumbbell({ market, panel, size = "md" }: Props) {
   return (
     <div
       role="img"
-      aria-label={`Kalshi market ${market}% Yes, AI panel ${panel}% Yes, on a scale from 0 to 100 percent`}
+      aria-label={`${marketLabel} ${market}% Yes, AI panel ${panel}% Yes, on a scale from 0 to 100 percent`}
       className="flex items-center gap-3"
     >
       <span className="text-xs tabular-nums text-muted" aria-hidden>
@@ -42,7 +42,7 @@ export function Dumbbell({ market, panel, size = "md" }: Props) {
       </span>
       <div className={`relative flex-1 ${size === "lg" ? "h-20" : "h-[4.5rem]"}`}>
         <Label at={market} className="top-0 text-ink">
-          Kalshi <span data-testid="market-percent">{market}%</span>
+          {marketLabel} <span data-testid="market-percent">{market}%</span>
         </Label>
         <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-track" />
         <div className="absolute left-1/2 top-1/2 h-2.5 w-px -translate-y-1/2 bg-track" />

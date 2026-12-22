@@ -52,6 +52,51 @@ describe("fetchMarketPrice", () => {
     expect(price.lastTradeTime).toBe("2026-11-12T10:00:00Z");
   });
 
+  const settledMarket = {
+    status: "finalized",
+    result: "no",
+    settlement_ts: "2026-11-30T13:53:40Z",
+    last_price_dollars: "0.0100",
+  };
+
+  it("never shows a settled market's leftover quote as a live price", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ market: settledMarket })));
+    const price = await fetchMarketPrice("ABC", saved);
+    expect(price).toMatchObject({
+      source: "saved",
+      yesPercent: 50,
+      lastTradeTime: saved.time,
+      settlement: { result: "No", time: "2026-11-30T13:53:40Z" },
+    });
+  });
+
+  it("still finds the result after Kalshi moves a settled market to its archive", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("/historical/markets/ABC") ? jsonResponse({ market: settledMarket }) : jsonResponse({}, 404),
+      ),
+    );
+    expect((await fetchMarketPrice("ABC", saved)).settlement?.result).toBe("No");
+  });
+
+  it.each([
+    ["closed", ""],
+    ["determined", "no"],
+    ["disputed", "no"],
+    ["amended", "yes"],
+    ["finalized", "scalar"],
+    ["finalized", ""],
+  ])("treats a %s market with result '%s' as closed, not live or settled", async (status, result) => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ market: { status, result, last_price_dollars: "0.5600" } })));
+    expect(await fetchMarketPrice("ABC", saved)).toMatchObject({
+      yesPercent: saved.yesPercent,
+      source: "saved",
+      awaitingResult: true,
+      settlement: null,
+    });
+  });
+
   it("returns the saved price when Kalshi answers with an error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: "nope" }, 404)));
     const price = await fetchMarketPrice("ABC", saved);

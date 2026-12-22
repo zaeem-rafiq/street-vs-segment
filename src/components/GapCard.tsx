@@ -2,20 +2,47 @@ import Link from "next/link";
 import { Dumbbell } from "@/components/Dumbbell";
 import { KnownAnswerLine } from "@/components/KnownAnswer";
 import { describeGap, formatGap, gapPoints, roundPercent } from "@/lib/gap";
-import { formatTime } from "@/lib/format";
-import type { MarketPrice } from "@/lib/kalshi";
+import { formatDay, formatTime } from "@/lib/format";
+import { tradingEnded, type MarketPrice } from "@/lib/kalshi";
 import type { Run } from "@/lib/run-schema";
 
 type Props = { run: Run; price: MarketPrice; linked?: boolean };
 
+// Once trading has ended, the day the saved price is from; null while the market is open.
+export function endedPriceDay(price: MarketPrice): string | null {
+  return tradingEnded(price) ? formatDay(price.lastTradeTime) : null;
+}
+
 export function priceNote(price: MarketPrice): string {
   const time = formatTime(price.lastTradeTime);
+  if (tradingEnded(price)) {
+    const settledOn = formatDay(price.settlement?.time ?? null);
+    const priceDay = endedPriceDay(price);
+    return [
+      price.settlement
+        ? `Settled ${price.settlement.result}${settledOn ? ` on ${settledOn}` : ""}`
+        : "Trading closed, no final Yes or No result",
+      `price shown is from ${priceDay ?? "the day the panel ran"}`,
+    ].join(" · ");
+  }
   if (price.source === "saved") return `Saved price${time ? `, ${time}` : ""}`;
   const parts = [time ? `Last trade ${time}` : "Last trade time unavailable"];
   if (price.spreadPoints !== null) {
     parts.push(`bid-ask spread ${price.spreadPoints} ${price.spreadPoints === 1 ? "pt" : "pts"}`);
   }
   return parts.join(" · ");
+}
+
+function SettledBadge({ price }: { price: MarketPrice }) {
+  if (!price.settlement) return null;
+  return (
+    <span
+      className="inline-block whitespace-nowrap rounded bg-ink px-2 py-0.5 text-sm font-semibold text-card"
+      data-testid="settled-badge"
+    >
+      Settled: {price.settlement.result}
+    </span>
+  );
 }
 
 function SegmentLabel({ run }: { run: Run }) {
@@ -27,11 +54,21 @@ function SegmentLabel({ run }: { run: Run }) {
   );
 }
 
-function Gap({ gap, label, large = false }: { gap: number; label: string; large?: boolean }) {
+function Gap({
+  gap,
+  label,
+  priceDay,
+  large = false,
+}: {
+  gap: number;
+  label: string;
+  priceDay: string | null;
+  large?: boolean;
+}) {
   return (
     <div>
       <p
-        className={`font-bold leading-none tracking-tight tabular-nums ${gap === 0 ? "text-ink" : "text-panel"} ${
+        className={`font-bold leading-none tracking-tight tabular-nums ${gap === 0 || priceDay ? "text-ink" : "text-panel"} ${
           large ? "text-7xl sm:text-8xl" : "text-5xl lg:text-6xl"
         }`}
         data-testid="gap-value"
@@ -42,7 +79,7 @@ function Gap({ gap, label, large = false }: { gap: number; label: string; large?
         </span>
       </p>
       <p className="mt-2 text-sm text-muted" data-testid="gap-phrase">
-        {describeGap(gap, label)}
+        {describeGap(gap, label, priceDay)}
       </p>
     </div>
   );
@@ -52,21 +89,26 @@ export function GapCard({ run, price, linked = true }: Props) {
   const market = roundPercent(price.yesPercent);
   const segment = roundPercent(run.yesShare);
   const gap = gapPoints(run.yesShare, price.yesPercent);
+  const priceDay = endedPriceDay(price);
+  const marketLabel = priceDay ? `Kalshi, ${priceDay}:` : "Kalshi";
 
   if (!linked) {
     return (
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,22rem)] lg:items-end lg:gap-16">
         <div className="min-w-0">
-          <SegmentLabel run={run} />
+          <div className="flex flex-wrap items-center gap-3">
+            <SettledBadge price={price} />
+            <SegmentLabel run={run} />
+          </div>
           <h1 className="mt-3 text-3xl font-semibold leading-[1.1] tracking-tight text-ink sm:text-5xl">
             {run.question}
           </h1>
           <div className="mt-6 max-w-2xl">
-            <Dumbbell market={market} panel={segment} size="lg" />
+            <Dumbbell market={market} panel={segment} size="lg" marketLabel={marketLabel} />
           </div>
         </div>
         <div className="lg:text-right">
-          <Gap gap={gap} label={run.segment.label} large />
+          <Gap gap={gap} label={run.segment.label} priceDay={priceDay} large />
           <p className="mt-3 text-sm text-muted" data-testid="price-source">
             {priceNote(price)}
           </p>
@@ -91,6 +133,11 @@ export function GapCard({ run, price, linked = true }: Props) {
           <div className="min-w-0">
             <p className="truncate font-mono text-xs text-muted">{run.ticker}</p>
             <p className="mt-1.5 text-lg font-semibold leading-snug text-ink">{run.question}</p>
+            {price.settlement && (
+              <p className="mt-2">
+                <SettledBadge price={price} />
+              </p>
+            )}
             <p className="mt-2">
               <SegmentLabel run={run} />
             </p>
@@ -99,13 +146,13 @@ export function GapCard({ run, price, linked = true }: Props) {
             </p>
           </div>
           <div className="order-last min-w-0 lg:order-none">
-            <Dumbbell market={market} panel={segment} />
+            <Dumbbell market={market} panel={segment} marketLabel={marketLabel} />
             <p className="mt-1 text-xs text-muted" data-testid="price-source">
               {priceNote(price)}
             </p>
           </div>
           <div className="lg:text-right">
-            <Gap gap={gap} label={run.segment.label} />
+            <Gap gap={gap} label={run.segment.label} priceDay={priceDay} />
           </div>
         </div>
         <p className="mt-3 text-sm font-medium text-ink underline-offset-4 group-hover:underline lg:text-right">

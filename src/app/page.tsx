@@ -2,7 +2,7 @@ import { Disclosure } from "@/components/Disclosure";
 import { GapCard } from "@/components/GapCard";
 import { PriceStatus, SiteHeader } from "@/components/SiteHeader";
 import { averageAbsoluteGap, gapPoints } from "@/lib/gap";
-import { fetchMarketPrice } from "@/lib/kalshi";
+import { fetchMarketPrice, tradingEnded } from "@/lib/kalshi";
 import { loadRuns } from "@/lib/runs";
 
 // Read the runs folder and the live Kalshi price on every request.
@@ -19,12 +19,24 @@ function LegendDot({ kind }: { kind: "market" | "panel" }) {
 export default async function Home() {
   const runs = await loadRuns();
   const prices = await Promise.all(runs.map((run) => fetchMarketPrice(run.ticker, run.marketAtRun)));
-  const average = averageAbsoluteGap(runs.map((run, i) => gapPoints(run.yesShare, prices[i].yesPercent)));
-  const allLive = prices.every((price) => price.source === "live");
+  const rows = runs.map((run, i) => ({ run, price: prices[i] }));
+  const open = rows.filter(({ price }) => !tradingEnded(price));
+  const ended = rows.filter(({ price }) => tradingEnded(price));
+  // Only open markets count: once trading has ended there is no price to disagree with.
+  const average = averageAbsoluteGap(open.map(({ run, price }) => gapPoints(run.yesShare, price.yesPercent)));
+  const openAllLive = open.every(({ price }) => price.source === "live");
+  const allLive = ended.length === 0 && openAllLive;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 lg:px-8">
-      <SiteHeader>{prices.length > 0 && <PriceStatus live={allLive} />}</SiteHeader>
+      <SiteHeader>
+        {rows.length > 0 && (
+          <PriceStatus
+            live={openAllLive}
+            ended={ended.length === 0 ? "none" : open.length === 0 ? "all" : "some"}
+          />
+        )}
+      </SiteHeader>
 
       <section className="pt-10 sm:pt-16">
         <h1 className="max-w-4xl text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-6xl">
@@ -46,7 +58,11 @@ export default async function Home() {
           <div className="mt-10 flex flex-col gap-4 border-y border-line py-5 sm:flex-row sm:items-center sm:justify-between sm:py-6">
             {average !== null && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-ink" data-testid="average-gap">
-                <span className="text-sm text-muted">Across {runs.length} markets, the panel and the market differ by an average of</span>
+                <span className="text-sm text-muted">
+                  Across {ended.length > 0 ? "the " : ""}
+                  {open.length} {ended.length > 0 ? "open " : ""}
+                  {open.length === 1 ? "market" : "markets"}, the panel and the market differ by an average of
+                </span>
                 <strong className="text-4xl font-bold tracking-tight tabular-nums">
                   {average} {average === 1 ? "point" : "points"}
                 </strong>
@@ -62,8 +78,8 @@ export default async function Home() {
             </ul>
           </div>
           <div className="mt-6 flex flex-col gap-3">
-            {runs.map((run, i) => (
-              <GapCard key={run.ticker} run={run} price={prices[i]} />
+            {[...open, ...ended].map(({ run, price }) => (
+              <GapCard key={run.ticker} run={run} price={price} />
             ))}
           </div>
         </>
