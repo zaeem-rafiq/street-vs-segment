@@ -1,5 +1,5 @@
 // A stand-in for Kalshi's public API, so the browser tests do not change when a real market
-// closes. It knows the two fixture markets below; every other ticker is a 404, like Kalshi.
+// closes. It knows the fixture markets below; every other ticker is a 404, like Kalshi.
 import { createServer } from "node:http";
 
 const settled = (strike, result) => ({
@@ -24,7 +24,9 @@ const open = {
   yes_bid_dollars: "0.5400",
   yes_ask_dollars: "0.5800",
 };
-const events = { "FIXTURE-SETTLED": [settled(3, "yes"), settled(4, "no")], "KXNYCRENTSY-26": [open] };
+// Closed with a result Kalshi can still change, so it keeps the same leftover quote.
+const determined = { ...settled(5, "no"), ticker: "FIXTURE-CLOSED-T5", status: "determined" };
+const events = { "FIXTURE-SETTLED": [settled(3, "yes"), settled(4, "no")], "KXNYCRENTSY-26": [open], "FIXTURE-CLOSED": [determined] };
 const markets = Object.values(events).flat();
 
 createServer((request, response) => {

@@ -21,11 +21,11 @@ export function formatGap(gap: number): string {
   return "0";
 }
 
-// `settledPriceDay` is set for a settled market: the day its saved price is from.
-export function describeGap(gap: number, segmentLabel: string, settledPriceDay?: string | null): string {
-  if (settledPriceDay) {
-    if (gap === 0) return `${segmentLabel} agreed with the market on ${settledPriceDay}`;
-    return `${segmentLabel} leaned ${gap > 0 ? "Yes" : "No"} more than the market on ${settledPriceDay}`;
+// `endedPriceDay` is set once trading has ended: the day its saved price is from.
+export function describeGap(gap: number, segmentLabel: string, endedPriceDay?: string | null): string {
+  if (endedPriceDay) {
+    if (gap === 0) return `${segmentLabel} agreed with the market on ${endedPriceDay}`;
+    return `${segmentLabel} leaned ${gap > 0 ? "Yes" : "No"} more than the market on ${endedPriceDay}`;
   }
   if (gap > 0) return `${segmentLabel} lean Yes more than the market`;
   if (gap < 0) return `${segmentLabel} lean No more than the market`;

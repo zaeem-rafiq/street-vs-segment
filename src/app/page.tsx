@@ -2,7 +2,7 @@ import { Disclosure } from "@/components/Disclosure";
 import { GapCard } from "@/components/GapCard";
 import { PriceStatus, SiteHeader } from "@/components/SiteHeader";
 import { averageAbsoluteGap, gapPoints } from "@/lib/gap";
-import { fetchMarketPrice } from "@/lib/kalshi";
+import { fetchMarketPrice, tradingEnded } from "@/lib/kalshi";
 import { loadRuns } from "@/lib/runs";
 
 // Read the runs folder and the live Kalshi price on every request.
@@ -20,12 +20,12 @@ export default async function Home() {
   const runs = await loadRuns();
   const prices = await Promise.all(runs.map((run) => fetchMarketPrice(run.ticker, run.marketAtRun)));
   const rows = runs.map((run, i) => ({ run, price: prices[i] }));
-  const open = rows.filter(({ price }) => !price.settlement);
-  const settled = rows.filter(({ price }) => price.settlement);
-  // Only markets without a result count: a settled market has no price to disagree with.
+  const open = rows.filter(({ price }) => !tradingEnded(price));
+  const ended = rows.filter(({ price }) => tradingEnded(price));
+  // Only open markets count: once trading has ended there is no price to disagree with.
   const average = averageAbsoluteGap(open.map(({ run, price }) => gapPoints(run.yesShare, price.yesPercent)));
   const openAllLive = open.every(({ price }) => price.source === "live");
-  const allLive = settled.length === 0 && openAllLive && open.every(({ price }) => !price.awaitingResult);
+  const allLive = ended.length === 0 && openAllLive;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 lg:px-8">
@@ -33,7 +33,7 @@ export default async function Home() {
         {rows.length > 0 && (
           <PriceStatus
             live={openAllLive}
-            settled={settled.length === 0 ? "none" : open.length === 0 ? "all" : "some"}
+            ended={ended.length === 0 ? "none" : open.length === 0 ? "all" : "some"}
           />
         )}
       </SiteHeader>
@@ -59,8 +59,8 @@ export default async function Home() {
             {average !== null && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-ink" data-testid="average-gap">
                 <span className="text-sm text-muted">
-                  Across {settled.length > 0 ? "the " : ""}
-                  {open.length} {settled.length > 0 ? "open " : ""}
+                  Across {ended.length > 0 ? "the " : ""}
+                  {open.length} {ended.length > 0 ? "open " : ""}
                   {open.length === 1 ? "market" : "markets"}, the panel and the market differ by an average of
                 </span>
                 <strong className="text-4xl font-bold tracking-tight tabular-nums">
@@ -78,7 +78,7 @@ export default async function Home() {
             </ul>
           </div>
           <div className="mt-6 flex flex-col gap-3">
-            {[...open, ...settled].map(({ run, price }) => (
+            {[...open, ...ended].map(({ run, price }) => (
               <GapCard key={run.ticker} run={run} price={price} />
             ))}
           </div>

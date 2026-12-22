@@ -80,12 +80,19 @@ describe("fetchMarketPrice", () => {
     expect((await fetchMarketPrice("ABC", saved)).settlement?.result).toBe("No");
   });
 
-  it("says a closed market is waiting for its result", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => jsonResponse({ market: { status: "closed", result: "", last_price_dollars: "0.5600" } })),
-    );
-    expect(await fetchMarketPrice("ABC", saved)).toMatchObject({ awaitingResult: true, settlement: null });
+  it.each([
+    ["closed", ""],
+    ["determined", "no"],
+    ["disputed", "no"],
+    ["amended", "yes"],
+  ])("treats a %s market as waiting for its final result", async (status, result) => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ market: { status, result, last_price_dollars: "0.5600" } })));
+    expect(await fetchMarketPrice("ABC", saved)).toMatchObject({
+      yesPercent: saved.yesPercent,
+      source: "saved",
+      awaitingResult: true,
+      settlement: null,
+    });
   });
 
   it("returns the saved price when Kalshi answers with an error", async () => {

@@ -26,7 +26,18 @@ function tickerStrike(ticker: string): number | null {
 
 // One row per Kalshi strike: the market's Yes price (ring) and the share of the panel's own
 // estimates above that strike (dot) on the same 0–100% track.
-export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; estimate: Estimate; rungs: LadderRung[] }) {
+// `closed`: trading has ended without a final result, so each price is the last one, not a live one.
+export function StrikeLadder({
+  ticker,
+  estimate,
+  rungs,
+  closed = false,
+}: {
+  ticker: string;
+  estimate: Estimate;
+  rungs: LadderRung[];
+  closed?: boolean;
+}) {
   const own = tickerStrike(ticker);
   // Rows where the market and the panel are both pinned near 0% or both near 100% say nothing,
   // so they are hidden (never this page's own strike) and counted below the ladder.
@@ -56,7 +67,7 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
         strike.{" "}
         {settled
           ? "The ring is how it settled: 100% for Yes, 0% for No"
-          : "The ring is the market’s Yes price"}
+          : `The ring is the market’s ${closed ? "last Yes price before trading closed" : "Yes price"}`}
         ; the dot is the share of panel estimates above that strike.
       </p>
 
@@ -113,7 +124,7 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
         </ol>
       )}
       <p className="mt-3 text-xs text-muted">
-        Right column: {settled ? "result" : "Kalshi price"} · panel share. Highlighted row: this page&apos;s market.
+        Right column: {settled ? "result" : closed ? "last Kalshi price" : "Kalshi price"} · panel share. Highlighted row: this page&apos;s market.
         {hidden > 0
           ? ` ${hidden} ${hidden === 1 ? "strike" : "strikes"} where both are within 2 points of 0% or 100% ${hidden === 1 ? "is" : "are"} not shown.`
           : ""}{" "}

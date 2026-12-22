@@ -2,18 +2,22 @@
 
 export type Settlement = { result: "Yes" | "No"; time: string | null };
 
-// A settled market has no live price: what Kalshi still returns is a leftover quote near 0 or
-// 100. So `yesPercent` is then the price saved when the panel was asked, `source` is "saved",
-// and `settlement` carries the result.
+// Once trading ends a market has no live price: what Kalshi still returns is a leftover quote,
+// often near 0 or 100. So `yesPercent` is then the price saved when the panel was asked, `source`
+// is "saved", and either `settlement` carries the final result or `awaitingResult` is true.
 export type MarketPrice = {
   yesPercent: number;
   source: "live" | "saved";
   lastTradeTime: string | null;
   spreadPoints: number | null;
   settlement: Settlement | null;
-  // Trading has ended but Kalshi has not published a result yet.
+  // Trading has ended but Kalshi has not made a result final yet.
   awaitingResult: boolean;
 };
+
+export function tradingEnded(price: MarketPrice): boolean {
+  return price.settlement !== null || price.awaitingResult;
+}
 
 type KalshiMarket = {
   status?: string | null;
@@ -24,6 +28,8 @@ type KalshiMarket = {
   yes_ask_dollars?: string | null;
 };
 
+// Past trading, but the result is missing or can still change.
+const AWAITING_RESULT = ["closed", "determined", "disputed", "amended"];
 const CACHE_MS = 60_000;
 // A failed read is remembered briefly, so a stalled or rate-limiting Kalshi costs one 4 second
 // wait per market per 15 seconds instead of one per page view. The saved price stays labeled.
@@ -44,7 +50,9 @@ export function dollarsToPercent(value: string | null | undefined): number | nul
   return number * 100;
 }
 
-export function resultOf(market: { result?: string | null }): "Yes" | "No" | null {
+// Kalshi can still change a result until the market is finalized, so only then does it count.
+export function resultOf(market: { status?: string | null; result?: string | null }): "Yes" | "No" | null {
+  if (market.status !== "finalized") return null;
   if (market.result === "yes") return "Yes";
   if (market.result === "no") return "No";
   return null;
@@ -98,6 +106,7 @@ async function requestMarketPrice(
     if (!market) return savedPrice;
     const result = resultOf(market);
     if (result) return { ...savedPrice, settlement: { result, time: market.settlement_ts ?? null } };
+    if (AWAITING_RESULT.includes(market.status ?? "")) return { ...savedPrice, awaitingResult: true };
     const { yesPercent, spreadPoints } = priceFromMarket(market);
     if (yesPercent === null) return savedPrice;
     const trades = (tradesBody as { trades?: { created_time?: string }[] } | null)?.trades;
@@ -107,7 +116,7 @@ async function requestMarketPrice(
       lastTradeTime: trades?.[0]?.created_time ?? null,
       spreadPoints,
       settlement: null,
-      awaitingResult: market.status === "closed",
+      awaitingResult: false,
     };
   } catch {
     return savedPrice;
@@ -126,7 +135,7 @@ export async function fetchMarketPrice(
 
   const request: Promise<MarketPrice> = requestMarketPrice(ticker, saved)
     .then((price) => {
-      const ttl = price.source === "live" || price.settlement ? CACHE_MS : FAILURE_CACHE_MS;
+      const ttl = price.source === "live" || tradingEnded(price) ? CACHE_MS : FAILURE_CACHE_MS;
       cache.set(ticker, { at: Date.now(), price, ttl });
       return price;
     })

@@ -3,29 +3,30 @@ import { Dumbbell } from "@/components/Dumbbell";
 import { KnownAnswerLine } from "@/components/KnownAnswer";
 import { describeGap, formatGap, gapPoints, roundPercent } from "@/lib/gap";
 import { formatDay, formatTime } from "@/lib/format";
-import type { MarketPrice } from "@/lib/kalshi";
+import { tradingEnded, type MarketPrice } from "@/lib/kalshi";
 import type { Run } from "@/lib/run-schema";
 
 type Props = { run: Run; price: MarketPrice; linked?: boolean };
 
-// For a settled market, the day its saved price is from; null while the market is unsettled.
-export function settledPriceDay(price: MarketPrice): string | null {
-  return price.settlement ? formatDay(price.lastTradeTime) : null;
+// Once trading has ended, the day the saved price is from; null while the market is open.
+export function endedPriceDay(price: MarketPrice): string | null {
+  return tradingEnded(price) ? formatDay(price.lastTradeTime) : null;
 }
 
 export function priceNote(price: MarketPrice): string {
   const time = formatTime(price.lastTradeTime);
-  if (price.settlement) {
-    const settledOn = formatDay(price.settlement.time);
-    const priceDay = settledPriceDay(price);
+  if (tradingEnded(price)) {
+    const settledOn = formatDay(price.settlement?.time ?? null);
+    const priceDay = endedPriceDay(price);
     return [
-      `Settled ${price.settlement.result}${settledOn ? ` on ${settledOn}` : ""}`,
+      price.settlement
+        ? `Settled ${price.settlement.result}${settledOn ? ` on ${settledOn}` : ""}`
+        : "Trading closed, result not final yet",
       `price shown is from ${priceDay ?? "the day the panel ran"}`,
     ].join(" · ");
   }
   if (price.source === "saved") return `Saved price${time ? `, ${time}` : ""}`;
   const parts = [time ? `Last trade ${time}` : "Last trade time unavailable"];
-  if (price.awaitingResult) return `Trading closed, result not published yet · ${parts[0]}`;
   if (price.spreadPoints !== null) {
     parts.push(`bid-ask spread ${price.spreadPoints} ${price.spreadPoints === 1 ? "pt" : "pts"}`);
   }
@@ -88,7 +89,7 @@ export function GapCard({ run, price, linked = true }: Props) {
   const market = roundPercent(price.yesPercent);
   const segment = roundPercent(run.yesShare);
   const gap = gapPoints(run.yesShare, price.yesPercent);
-  const priceDay = settledPriceDay(price);
+  const priceDay = endedPriceDay(price);
   const marketLabel = priceDay ? `Kalshi, ${priceDay}:` : "Kalshi";
 
   if (!linked) {

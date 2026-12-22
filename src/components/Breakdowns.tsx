@@ -4,7 +4,7 @@ const dimensionLabel = { age: "By age", region: "By region", gender: "By gender"
 
 // "Who drives the gap": each persona group's Yes share as a bar, with the Kalshi price drawn
 // as a black tick on every bar so groups above and below the market read at a glance.
-// `priceDay` is set for a settled market: the day its saved price is from.
+// `priceDay` is set once trading has ended: the day its saved price is from.
 export function Breakdowns({
   breakdowns,
   market,

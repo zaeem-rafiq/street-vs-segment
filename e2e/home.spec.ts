@@ -51,7 +51,7 @@ test("shows a settled market's result instead of a live price, below the open ma
   await page.goto("/");
   const cards = page.getByTestId("gap-card");
   await expect(cards).toHaveCount(fixtureCount);
-  // The settled fixture's file sorts first by name, so only the open-first rule puts it last.
+  // The closed and settled fixtures' files sort first by name, so only the open-first rule puts them last.
   const card = cards.last();
   await expect(card).toContainText("Fixture commuters");
   await expect(page.getByTestId("settled-badge")).toHaveCount(1);
@@ -60,8 +60,8 @@ test("shows a settled market's result instead of a live price, below the open ma
   await expect(card.getByTestId("market-percent")).toHaveText("34%");
   await expect(card.getByTestId("price-source")).toHaveText("Settled No on Nov 30 · price shown is from Nov 14");
   await expect(card.getByTestId("gap-phrase")).toHaveText("Fixture commuters leaned Yes more than the market on Nov 14");
-  // Open gaps are 26 (30 against 56) and 25 (65 against 40). The settled gap of 56 is left out.
-  await expect(page.getByTestId("average-gap")).toContainText(`Across the ${fixtureCount - 1} open markets, the panel`);
+  // Open gaps are 26 (30 against 56) and 25 (65 against 40). The closed and settled gaps are left out.
+  await expect(page.getByTestId("average-gap")).toContainText(`Across the ${fixtureCount - 2} open markets, the panel`);
   await expect(page.getByTestId("average-gap")).toContainText("26 points");
 
   await card.click();
@@ -71,6 +71,22 @@ test("shows a settled market's result instead of a live price, below the open ma
   await expect(page.getByTestId("breakdowns")).toContainText("the Kalshi price on Nov 14, 34%");
   await expect(page.getByTestId("strike-ladder")).toContainText("The ring is how it settled");
   await expect(page.getByTestId("strike-ladder").getByRole("listitem")).toContainText([/Yes · 75%/, /No · 50%/]);
+});
+
+test("shows a closed market without a final result as closed, not live", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("gap-card").nth(fixtureCount - 2);
+  await expect(card).toContainText("Fixture shoppers");
+  await expect(card.getByTestId("settled-badge")).toHaveCount(0);
+  // Kalshi already says "no", but can still change it: no result, and never the leftover 1% quote.
+  await expect(card.getByTestId("market-percent")).toHaveText("34%");
+  const note = "Trading closed, result not final yet · price shown is from Nov 14";
+  await expect(card.getByTestId("price-source")).toHaveText(note);
+
+  await card.click();
+  await expect(page).toHaveURL(/\/m\/FIXTURE-CLOSED-T5$/);
+  await expect(page.getByTestId("price-source")).toHaveText(note);
+  await expect(page.getByTestId("strike-ladder")).toContainText("last Yes price before trading closed");
 });
 
 test("fits a 375-pixel phone screen without sideways scrolling", async ({ page }) => {

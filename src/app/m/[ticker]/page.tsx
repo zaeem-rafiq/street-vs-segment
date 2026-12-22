@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breakdowns } from "@/components/Breakdowns";
 import { Disclosure } from "@/components/Disclosure";
-import { GapCard, settledPriceDay } from "@/components/GapCard";
+import { GapCard, endedPriceDay } from "@/components/GapCard";
 import { KnownAnswerPanel } from "@/components/KnownAnswer";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StrikeLadder } from "@/components/StrikeLadder";
@@ -47,13 +47,13 @@ export default async function MarketPage({ params }: PageProps<"/m/[ticker]">) {
 
       {run.estimate && (
         <div className="mt-10">
-          <StrikeLadder ticker={run.ticker} estimate={run.estimate} rungs={rungs} />
+          <StrikeLadder ticker={run.ticker} estimate={run.estimate} rungs={rungs} closed={price.awaitingResult} />
         </div>
       )}
 
       {(run.breakdowns || run.knownAnswerCheck) && (
         <div className={`mt-4 grid grid-cols-1 gap-4 ${run.breakdowns && run.knownAnswerCheck ? "lg:grid-cols-2" : ""}`}>
-          {run.breakdowns && <Breakdowns breakdowns={run.breakdowns} market={roundPercent(price.yesPercent)} priceDay={settledPriceDay(price)} />}
+          {run.breakdowns && <Breakdowns breakdowns={run.breakdowns} market={roundPercent(price.yesPercent)} priceDay={endedPriceDay(price)} />}
           {run.knownAnswerCheck && <KnownAnswerPanel check={run.knownAnswerCheck} />}
         </div>
       )}

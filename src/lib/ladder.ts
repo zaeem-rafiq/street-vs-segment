@@ -8,6 +8,7 @@ export type LadderRung = { strike: number; yesPercent: number; result?: "Yes" | 
 type KalshiStrikeMarket = {
   floor_strike?: number | null;
   strike_type?: string | null;
+  status?: string | null;
   result?: string | null;
   last_price_dollars?: string | null;
   yes_bid_dollars?: string | null;

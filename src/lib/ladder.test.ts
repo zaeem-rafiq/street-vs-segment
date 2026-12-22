@@ -22,8 +22,8 @@ describe("rungsFromMarkets", () => {
 
   it("puts a settled strike at its result, not its last trade", () => {
     const rungs = rungsFromMarkets([
-      { floor_strike: 3.6, strike_type: "greater", last_price_dollars: "0.9900", result: "yes" },
-      { floor_strike: 3.7, strike_type: "greater", last_price_dollars: "0.0100", result: "no" },
+      { floor_strike: 3.6, strike_type: "greater", last_price_dollars: "0.9900", status: "finalized", result: "yes" },
+      { floor_strike: 3.7, strike_type: "greater", last_price_dollars: "0.0100", status: "finalized", result: "no" },
     ]);
     expect(rungs).toEqual([
       { strike: 3.6, yesPercent: 100, result: "Yes" },
@@ -84,7 +84,7 @@ describe("fetchStrikeLadder", () => {
       vi.fn(async (url: string) =>
         new Response(
           JSON.stringify({
-            markets: url.includes("/historical/") ? [{ floor_strike: 3.7, strike_type: "greater", result: "no" }] : [],
+            markets: url.includes("/historical/") ? [{ floor_strike: 3.7, strike_type: "greater", status: "finalized", result: "no" }] : [],
           }),
         ),
       ),
