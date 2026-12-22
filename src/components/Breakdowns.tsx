@@ -4,12 +4,21 @@ const dimensionLabel = { age: "By age", region: "By region", gender: "By gender"
 
 // "Who drives the gap": each persona group's Yes share as a bar, with the Kalshi price drawn
 // as a black tick on every bar so groups above and below the market read at a glance.
-export function Breakdowns({ breakdowns, market }: { breakdowns: NonNullable<Run["breakdowns"]>; market: number }) {
+// `priceDay` is set for a settled market: the day its saved price is from.
+export function Breakdowns({
+  breakdowns,
+  market,
+  priceDay,
+}: {
+  breakdowns: NonNullable<Run["breakdowns"]>;
+  market: number;
+  priceDay?: string | null;
+}) {
   return (
     <section className="rounded-xl border border-line bg-card p-5 sm:p-6" data-testid="breakdowns">
       <h2 className="text-base font-semibold text-ink">Who drives the gap</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        Each bar is one group&apos;s share saying Yes. The black tick is the Kalshi price, {market}%.
+        Each bar is one group&apos;s share saying Yes. The black tick is the Kalshi price{priceDay ? ` on ${priceDay}` : ""}, {market}%.
       </p>
       <div className="mt-5 space-y-6">
         {breakdowns.map((breakdown) => (

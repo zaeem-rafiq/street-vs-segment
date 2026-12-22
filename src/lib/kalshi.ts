@@ -1,13 +1,24 @@
 // Reads a market's Yes price from Kalshi's public API. Read-only: nothing here can trade.
 
+export type Settlement = { result: "Yes" | "No"; time: string | null };
+
+// A settled market has no live price: what Kalshi still returns is a leftover quote near 0 or
+// 100. So `yesPercent` is then the price saved when the panel was asked, `source` is "saved",
+// and `settlement` carries the result.
 export type MarketPrice = {
   yesPercent: number;
   source: "live" | "saved";
   lastTradeTime: string | null;
   spreadPoints: number | null;
+  settlement: Settlement | null;
+  // Trading has ended but Kalshi has not published a result yet.
+  awaitingResult: boolean;
 };
 
 type KalshiMarket = {
+  status?: string | null;
+  result?: string | null;
+  settlement_ts?: string | null;
   last_price_dollars?: string | null;
   yes_bid_dollars?: string | null;
   yes_ask_dollars?: string | null;
@@ -22,7 +33,7 @@ const cache = new Map<string, { at: number; price: MarketPrice; ttl: number }>()
 // Requests already on their way, so visitors who arrive together share one pair of Kalshi calls.
 const inFlight = new Map<string, Promise<MarketPrice>>();
 
-function baseUrl(): string {
+export function kalshiBaseUrl(): string {
   return process.env.KALSHI_BASE_URL ?? "https://api.elections.kalshi.com/trade-api/v2";
 }
 
@@ -31,6 +42,12 @@ export function dollarsToPercent(value: string | null | undefined): number | nul
   const number = Number(value);
   if (!Number.isFinite(number)) return null;
   return number * 100;
+}
+
+export function resultOf(market: { result?: string | null }): "Yes" | "No" | null {
+  if (market.result === "yes") return "Yes";
+  if (market.result === "no") return "No";
+  return null;
 }
 
 // Last trade first. A thin book can have a bid of 54 and an ask of 96, so the midpoint is
@@ -48,11 +65,11 @@ export function priceFromMarket(market: KalshiMarket): {
   return { yesPercent: null, spreadPoints };
 }
 
-async function getJson(url: string): Promise<unknown> {
-  const response = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+async function getJson(url: string, archiveUrl?: string): Promise<unknown> {
+  const request = { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) } as const;
+  let response = await fetch(url, request);
+  // Kalshi moves a settled market to its archive some weeks after it settles.
+  if (response.status === 404 && archiveUrl) response = await fetch(archiveUrl, request);
   if (!response.ok) throw new Error(`Kalshi returned ${response.status}`);
   return response.json();
 }
@@ -67,16 +84,20 @@ async function requestMarketPrice(
     source: "saved",
     lastTradeTime: saved.time,
     spreadPoints: null,
+    settlement: null,
+    awaitingResult: false,
   };
 
   try {
     const encoded = encodeURIComponent(ticker);
     const [marketBody, tradesBody] = await Promise.all([
-      getJson(`${baseUrl()}/markets/${encoded}`),
-      getJson(`${baseUrl()}/markets/trades?ticker=${encoded}&limit=1`).catch(() => null),
+      getJson(`${kalshiBaseUrl()}/markets/${encoded}`, `${kalshiBaseUrl()}/historical/markets/${encoded}`),
+      getJson(`${kalshiBaseUrl()}/markets/trades?ticker=${encoded}&limit=1`).catch(() => null),
     ]);
     const market = (marketBody as { market?: KalshiMarket }).market;
     if (!market) return savedPrice;
+    const result = resultOf(market);
+    if (result) return { ...savedPrice, settlement: { result, time: market.settlement_ts ?? null } };
     const { yesPercent, spreadPoints } = priceFromMarket(market);
     if (yesPercent === null) return savedPrice;
     const trades = (tradesBody as { trades?: { created_time?: string }[] } | null)?.trades;
@@ -85,6 +106,8 @@ async function requestMarketPrice(
       source: "live",
       lastTradeTime: trades?.[0]?.created_time ?? null,
       spreadPoints,
+      settlement: null,
+      awaitingResult: market.status === "closed",
     };
   } catch {
     return savedPrice;
@@ -103,7 +126,7 @@ export async function fetchMarketPrice(
 
   const request: Promise<MarketPrice> = requestMarketPrice(ticker, saved)
     .then((price) => {
-      const ttl = price.source === "live" ? CACHE_MS : FAILURE_CACHE_MS;
+      const ttl = price.source === "live" || price.settlement ? CACHE_MS : FAILURE_CACHE_MS;
       cache.set(ticker, { at: Date.now(), price, ttl });
       return price;
     })

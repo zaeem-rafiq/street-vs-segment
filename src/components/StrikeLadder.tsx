@@ -40,6 +40,7 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
     !row.isOwn && ((row.market >= 98 && row.panel >= 98) || (row.market <= 2 && row.panel <= 2));
   const shown = rows.filter((row) => !pinned(row));
   const hidden = rows.length - shown.length;
+  const settled = rungs.length > 0 && rungs.every((rung) => rung.result);
   return (
     <section className="rounded-xl border border-line bg-card p-5 sm:p-6" data-testid="strike-ladder">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
@@ -52,7 +53,11 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
       </div>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
         The panel was also asked for its own number: &ldquo;{estimate.question}&rdquo; Each row is one Kalshi
-        strike. The ring is the market&apos;s Yes price; the dot is the share of panel estimates above that strike.
+        strike.{" "}
+        {settled
+          ? "The ring is how it settled: 100% for Yes, 0% for No"
+          : "The ring is the market’s Yes price"}
+        ; the dot is the share of panel estimates above that strike.
       </p>
 
       {rungs.length === 0 ? (
@@ -84,7 +89,7 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
                   <span className="text-muted">Above </span>
                   <span className="font-semibold">{formatValue(rung.strike, estimate.unit)}</span>
                 </span>
-                <span className="relative h-5" aria-label={`Market ${market}% Yes, panel ${panel}% above`} role="img">
+                <span className="relative h-5" aria-label={`${rung.result ? `Settled ${rung.result}` : `Market ${market}% Yes`}, panel ${panel}% above`} role="img">
                   <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-track" />
                   <span
                     className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-panel-soft"
@@ -98,7 +103,7 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
                   {close && ring}
                 </span>
                 <span className="text-right tabular-nums">
-                  <span className="font-semibold text-ink">{market}%</span>
+                  <span className="font-semibold text-ink">{rung.result ?? `${market}%`}</span>
                   <span className="text-muted"> · </span>
                   <span className="font-semibold text-panel">{panel}%</span>
                 </span>
@@ -108,7 +113,7 @@ export function StrikeLadder({ ticker, estimate, rungs }: { ticker: string; esti
         </ol>
       )}
       <p className="mt-3 text-xs text-muted">
-        Right column: Kalshi price · panel share. Highlighted row: this page&apos;s market.
+        Right column: {settled ? "result" : "Kalshi price"} · panel share. Highlighted row: this page&apos;s market.
         {hidden > 0
           ? ` ${hidden} ${hidden === 1 ? "strike" : "strikes"} where both are within 2 points of 0% or 100% ${hidden === 1 ? "is" : "are"} not shown.`
           : ""}{" "}

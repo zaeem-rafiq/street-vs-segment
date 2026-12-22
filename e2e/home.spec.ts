@@ -16,7 +16,7 @@ test("shows one gap card per saved run with market, segment and signed gap", asy
     await expect(card.getByTestId("gap-value")).toHaveText(/^([+−]\d{1,3}|0)\s*pts?$/);
     await expect(card.getByTestId("gap-phrase")).toContainText("the market");
   }
-  await expect(page.getByTestId("average-gap")).toContainText(`Across ${fixtureCount} markets`);
+  await expect(page.getByTestId("average-gap")).toContainText("points");
   await expect(page.getByTestId("disclosure")).toContainText("AI personas");
 });
 
@@ -44,6 +44,31 @@ test("shows the saved price when Kalshi cannot be reached", async ({ page }) => 
   }
   await page.goto("http://localhost:3101/m/KXNYCRENTSY-26-T4");
   await expect(page.getByTestId("price-source")).toContainText("Saved price");
+});
+
+test("shows a settled market's result instead of a live price, below the open markets", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.getByTestId("gap-card");
+  await expect(cards).toHaveCount(fixtureCount);
+  // The settled fixture's file sorts first by name, so only the open-first rule puts it last.
+  const card = cards.last();
+  await expect(card).toContainText("Fixture commuters");
+  await expect(page.getByTestId("settled-badge")).toHaveCount(1);
+  await expect(card.getByTestId("settled-badge")).toHaveText("Settled: No");
+  // The price from the day the panel ran (34%), never Kalshi's leftover 1% quote.
+  await expect(card.getByTestId("market-percent")).toHaveText("34%");
+  await expect(card.getByTestId("price-source")).toHaveText("Settled No on Nov 30 · price shown is from Nov 14");
+  await expect(card.getByTestId("gap-phrase")).toHaveText("Fixture commuters leaned Yes more than the market on Nov 14");
+  // Open gaps are 26 (30 against 56) and 25 (65 against 40). The settled gap of 56 is left out.
+  await expect(page.getByTestId("average-gap")).toContainText(`Across ${fixtureCount - 1} unsettled markets`);
+  await expect(page.getByTestId("average-gap")).toContainText("26 points");
+
+  await card.click();
+  await expect(page).toHaveURL(/\/m\/FIXTURE-SETTLED-T4$/);
+  await expect(page.getByTestId("settled-badge")).toHaveText("Settled: No");
+  await expect(page.getByTestId("market-percent")).toHaveText("34%");
+  await expect(page.getByTestId("breakdowns")).toContainText("the Kalshi price on Nov 14, 34%");
+  await expect(page.getByTestId("strike-ladder")).toContainText("The ring is how it settled");
 });
 
 test("fits a 375-pixel phone screen without sideways scrolling", async ({ page }) => {
