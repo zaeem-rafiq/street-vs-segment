@@ -34,7 +34,7 @@ export function Dumbbell({ market, panel, size = "md", marketLabel = "Kalshi" }:
   return (
     <div
       role="img"
-      aria-label={`${marketLabel} market ${market}% Yes, AI panel ${panel}% Yes, on a scale from 0 to 100 percent`}
+      aria-label={`${marketLabel} ${market}% Yes, AI panel ${panel}% Yes, on a scale from 0 to 100 percent`}
       className="flex items-center gap-3"
     >
       <span className="text-xs tabular-nums text-muted" aria-hidden>

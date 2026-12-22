@@ -25,7 +25,7 @@ export default async function Home() {
   // Only markets without a result count: a settled market has no price to disagree with.
   const average = averageAbsoluteGap(open.map(({ run, price }) => gapPoints(run.yesShare, price.yesPercent)));
   const openAllLive = open.every(({ price }) => price.source === "live");
-  const allLive = settled.length === 0 && openAllLive;
+  const allLive = settled.length === 0 && openAllLive && open.every(({ price }) => !price.awaitingResult);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 lg:px-8">

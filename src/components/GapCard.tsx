@@ -89,7 +89,7 @@ export function GapCard({ run, price, linked = true }: Props) {
   const segment = roundPercent(run.yesShare);
   const gap = gapPoints(run.yesShare, price.yesPercent);
   const priceDay = settledPriceDay(price);
-  const marketLabel = priceDay ? `Kalshi ${priceDay}` : "Kalshi";
+  const marketLabel = priceDay ? `Kalshi, ${priceDay}:` : "Kalshi";
 
   if (!linked) {
     return (
